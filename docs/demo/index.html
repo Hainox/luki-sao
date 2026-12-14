@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Civic inspection workflow demo</title>
+<style>body{margin:0;background:#f3f5f8;color:#182538;font:16px/1.5 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:2rem 1rem}header,article,.controls{background:#fff;border:1px solid #d5dce5;border-radius:12px;padding:1rem;margin-bottom:1rem}h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15}h2{font-size:1.15rem;margin-top:0}button,select{font:inherit;padding:.55rem .75rem;border-radius:6px;border:1px solid #526782;background:#fff;color:#182538}button{background:#164f86;color:white;cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid #db8d00;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:.5rem}.note{border-left:4px solid #164f86;padding-left:.8rem}#summary{font-weight:700}</style></head>
+<body><main><header><p>luki-sao · offline illustrative demo</p><h1>From defect report to accepted repair</h1><p class="note">All records are fictional. This page simulates workflow only: no real authentication, photo upload, network requests, or persistent storage. Do not enter real information.</p></header>
+<section class="controls" aria-label="Demo controls"><label for="role">Simulated role: </label><select id="role"><option value="district">North district staff</option><option value="reviewer">Central reviewer</option></select> <button type="button" id="reset">Reset demo</button><p id="summary" aria-live="polite"></p><p id="notice" role="status"></p></section><section id="cards" aria-label="Defect records"></section><noscript>Enable JavaScript to explore the local workflow.</noscript></main><script>const initial = [
+ {id:'DEMO-001', district:'North (fictional)', place:'Sample courtyard A', state:'Reported', attempts:0, history:['Defect reported; before evidence recorded.']},
+ {id:'DEMO-002', district:'West (fictional)', place:'Sample road B', state:'Review', attempts:1, history:['Defect reported.','After evidence submitted.']},
+ {id:'DEMO-003', district:'North (fictional)', place:'Sample courtyard C', state:'Accepted', attempts:1, history:['Defect reported.','After evidence submitted.','Repair accepted.']}
+];
+function transition(card,action,comment=''){
+ const next={...card,history:[...card.history]};
+ if(action==='submit' && ['Reported','Returned'].includes(card.state)){
+  next.state='Review';next.attempts++;next.history.push('After evidence submitted (attempt '+next.attempts+').');
+ }else if(action==='accept' && card.state==='Review'){
+  next.state='Accepted';next.history.push('Repair accepted.');
+ }else if(action==='return' && card.state==='Review' && comment.trim()){
+  next.state='Returned';next.history.push('Returned: '+comment.trim());
+ }else{return null}
+ return next;
+}
+let cards=initial.map(c=>({...c,history:[...c.history]}));
+const root=document.querySelector('#cards'), summary=document.querySelector('#summary'), role=document.querySelector('#role'), notice=document.querySelector('#notice');
+function el(tag,content){const node=document.createElement(tag);node.textContent=content;return node;}
+function render(){
+ const reviewer=role.value==='reviewer';
+ const visible=cards.filter(c=>reviewer||c.district==='North (fictional)');
+ summary.textContent=visible.length+' defects · '+visible.filter(c=>c.state==='Accepted').length+' accepted · '+visible.filter(c=>c.state==='Review').length+' awaiting review';
+ root.replaceChildren();
+ for(const c of visible){
+  const card=document.createElement('article');
+  card.append(el('h2',c.id+' · '+c.state),el('p',c.district+' / '+c.place),el('p','Repair attempts: '+c.attempts));
+  const history=document.createElement('ol');for(const item of c.history) history.append(el('li',item));card.append(history);
+  const actions=document.createElement('div');actions.className='actions';
+  function button(label,action){
+   const b=el('button',label);b.type='button';
+   b.addEventListener('click',()=>{
+    let comment='';
+    if(action==='return'){comment=window.prompt('Reason for return (required):')||'';}
+    const updated=transition(c,action,comment);
+    if(!updated){notice.textContent='A non-empty reason is required for a return.';return;}
+    cards=cards.map(x=>x.id===c.id?updated:x);notice.textContent=c.id+' updated: '+updated.state;render();
+   });actions.append(b);
+  }
+  if(!reviewer&&['Reported','Returned'].includes(c.state)) button('Submit repair evidence','submit');
+  if(reviewer&&c.state==='Review'){button('Accept repair','accept');button('Return for rework','return');}
+  card.append(actions);root.append(card);
+ }
+}
+role.addEventListener('change',()=>{notice.textContent='';render();});
+document.querySelector('#reset').addEventListener('click',()=>{cards=initial.map(c=>({...c,history:[...c.history]}));notice.textContent='Demo reset.';render();});
+render();</script></body></html>
